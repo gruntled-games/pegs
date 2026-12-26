@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pegshine pictures</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A glowing peg picture, made on an Intellivision. Open the link to watch it light up.">
+<meta property="og:title" content="Someone made you a Pegshine picture">
+<meta property="og:description" content="Glowing pegs in a black board, made on an Intellivision. Open it to watch it light up.">
+<meta name="claude:search" content="A page that plays glowing peg pictures and animations shared from Pegshine, an Intellivision program. It reads the picture from the link, a typed code or a save file, and can save it as a GIF. A large black pegboard sits on a cream page.">
+<style>
+:root{color-scheme:light;--paper:#f3e8cf;--card:#fbf5e6;--ink:#25211b;--soft:#665d4d;--line:#d9caa8;--go:#1438f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN",Nunito,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1000px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right))}
+header{padding-block:18px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+header p,footer{color:var(--soft);font-size:15px}header p{margin:0}
+#frame{background:#17161a;border-radius:22px;padding:clamp(10px,2.4vw,24px);box-shadow:0 2px 0 #3a3840 inset,0 14px 30px -14px #0008}
+#board{display:block;width:100%;aspect-ratio:20/11;border-radius:8px;background:#050508;cursor:pointer;touch-action:manipulation}
+#about{margin:14px 2px;font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+button,.file{font:inherit;font-weight:700;min-height:46px;padding:9px 18px;border-radius:23px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--go);border-color:var(--go);color:#fff}
+button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.55;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--go);outline-offset:3px}
+#say{min-height:1.5em;margin:12px 2px 0;font-weight:600}
+section{border-top:2px solid var(--line);margin-top:26px;padding-top:20px}
+h2{font-size:22px;line-height:1.15;margin:0 0 6px}section p{margin:0 0 12px;max-width:62ch}
+summary{cursor:pointer;font-weight:700;padding:8px 0;margin-bottom:6px}
+#code{font:600 clamp(14px,4vw,18px)/1.75 ui-monospace,Menlo,Consolas,monospace;margin:0 0 14px;background:var(--card);border-radius:14px;padding:12px 16px;overflow-x:auto;white-space:pre}
+textarea{width:100%;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:92px;resize:vertical;margin-bottom:10px}
+label{font-weight:700}.file input{position:absolute;opacity:0;width:1px;height:1px}
+#slots,#tries{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.pick{display:flex;flex-direction:column;justify-content:flex-start;padding:8px;border-radius:14px;border-color:var(--line);text-align:left;font-size:15px}.pick canvas{width:100%;display:block;border-radius:8px;margin-bottom:6px;background:#050508}
+footer{padding-block:26px 40px;margin-top:26px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Pegshine</h1><p>Published by Gruntled Games</p></header>
+<main>
+<div id="frame"><canvas id="board" width="1200" height="660" role="img" aria-label="The picture, in glowing pegs"></canvas></div>
+<p id="about"></p>
+<div class="row">
+<button class="main" id="share">Share the link</button>
+<button id="gif">Save as a GIF</button>
+<button id="light" aria-pressed="true">Light off</button>
+<button id="play" hidden>Pause</button>
+</div>
+<p id="say" role="status"></p>
+
+<section>
+<h2>Put it on your own Intellivision</h2>
+<p>In Pegshine, press Enter, then 5, and type these numbers in, just like an old magazine listing. You don&rsquo;t type the letters. The game checks each line as you go.</p>
+<details id="nums"><summary>Show the numbers</summary><div id="code"></div></details>
+<button id="copy">Copy the numbers</button>
+</section>
+
+<section>
+<h2>See another picture</h2>
+<p><label for="typed">Paste a link, or type the code from your TV</label></p>
+<textarea id="typed" inputmode="text" autocomplete="off" spellcheck="false" placeholder="A  4641 1012 6292 7833"></textarea>
+<div class="row"><button id="show">Show it</button><label class="file" for="file">Open a save file<input type="file" id="file"></label></div>
+<div id="slots"></div>
+</section>
+
+<section>
+<h2>A few to try</h2>
+<div id="tries"></div>
+</section>
+</main>
+<footer>The whole picture is inside the link, and this page reads it on your own device. Nothing is uploaded.</footer>
+<script>
+{
+/* ---- the share code: the same as tools/codec.py and the game ---- */
+const N=220,W=20,HOME='https://gruntled.games/pegs';
+const INIT=[200,184,184,152,80,128,128,184,192,192,160,192,...Array(17).fill(128),64,96,32,48,176,208,240,150,150,120,...Array(16).fill(128),32,128];
+const SX=[0,1,1,1,0,-1,-1,-1],SY=[-1,-1,0,1,1,1,0,-1];
+const slid=(c,d)=>d?c.map((_,i)=>c[((i/W|0)-SY[d-1]+11)%11*W+(i%W-SX[d-1]+W)%W]):c.slice();
+const roll=(s,l)=>{for(const v of l){s=((s*2)&255)+(s>>7);s^=v}return s};
+function decode(dig){                       // -> {frames:[220 cells, +16 = flashes], speed, cycle} or null
+  if(!dig.length||dig.length>1100||dig.some(d=>!(d>=0&&d<=9)))return null;
+  const P=INIT.slice();let at=0,r=65535,v=0;const next=()=>dig[at++]||0;
+  for(let i=0;i<5;i++)v=v*10+next();
+  if(v>=65535)return null;
+  const bit=p=>{const a=(r*p)>>>8;let b;if(v<a){r=a;b=1}else{v-=a;r-=a;b=0}while(r<6554){r*=10;v=v*10+next()}return b};
+  const io=c=>{const b=bit(P[c]);P[c]+=b?(256-P[c])>>3:-(P[c]>>3);return b};
+  const get=n=>{let t=0;while(n--)t=t*2+bit(128);return t};
+  const o=[];
+  for(let i=0;i<N;i++){
+    const c=i%W,L=c?o[i-1]:0,U=i>=W?o[i-W]:0,Q=i>=W&&c?o[i-W-1]:0,S=i>=W&&c<W-1?o[i-W+1]:0;
+    if(io(L===U?(L?2:0)+(Q===L&&S===L?0:1):4+(Q===U?1:0)+(S===U?2:0))){o.push(U);continue}
+    if(L!==U&&io(8+(L?0:1)+(Q===U?2:0))){o.push(L);continue}
+    if(S!==U&&S!==L&&io(28)){o.push(S);continue}
+    let n=1;for(let k=0;k<4;k++)n=n*2+io(12+n);
+    o.push(n-16);
+  }
+  const s=get(8)^roll(0x5A,o),lo=s&15,hi=s>>4,more=lo!==hi,k=more?s^15:s;
+  if(![0,255,0x55,0xAA].includes(k))return null;
+  let cur=o;
+  if(k===0x55||k===0xAA){
+    const last=Array(16).fill(0),f=Array(N).fill(0);
+    o.forEach((c,i)=>{if(c){f[i]=io(29+2*last[c]+(i%W?f[i-1]:0));last[c]=1+f[i]}});
+    if(get(8)!==roll(0x5A,f))return null;
+    cur=o.map((c,i)=>c+16*f[i]);
+  }
+  const frames=[cur];let speed=4;
+  if(more){
+    const n=get(3);speed=get(3)+1;if(n>6||speed>5)return null;
+    let t=0x5A;
+    for(let q=0;q<=n;q++){
+      const d=get(4);if(d>8)return null;
+      const ref=slid(cur,d),chg=Array(N).fill(0),out=[];let skip=0;
+      for(let i=0;i<N;i++){
+        if(i%W===0)skip=io(56);
+        if(skip||io(35+(i%W?chg[i-1]:0)+2*(i>=W?chg[i-W]:0))){out.push(ref[i]);continue}
+        chg[i]=1;let m=1;for(let j=0;j<4;j++)m=m*2+io(38+m);
+        m-=16;if(m)m+=16*io(55);out.push(m);
+      }
+      cur=out;t=roll(t,cur);frames.push(cur);
+    }
+    if(get(8)!==t)return null;
+  }
+  return{frames,speed,cycle:k===255||k===0xAA,dig};
+}
+const DAMM=['0317598642','7092154863','4206871359','1750983426','6123045978','3674209581','5869720134','8945362017','9438617205','2581436790'];
+const check=(l,n)=>{let s=n%10;for(const d of l)s=+DAMM[s][d];return s};
+const letter=n=>String.fromCharCode(n<26?65+n:71+n);
+function typed(dig){const r=[];for(let i=0;i<dig.length;i+=15){const l=dig.slice(i,i+15);r.push([...l,check(l,r.length)])}return r}
+function read(text){                        // a link, the code from the TV, or bare digits -> {art} or {say}
+  const link=text.includes('#');
+  const d=[...(link?text.slice(text.indexOf('#')+1):text)].filter(c=>c>='0'&&c<='9').map(Number);
+  if(!d.length)return{say:'There are no numbers in that yet.'};
+  if(!link){
+    const ls=[];for(let i=0;i<d.length;i+=16)ls.push(d.slice(i,i+16));
+    const bad=ls.findIndex((l,n)=>l.length<2||check(l.slice(0,-1),n)!==l[l.length-1]);
+    if(bad<0){const a=decode(ls.flatMap(l=>l.slice(0,-1)));if(a)return{art:a}}
+    const a=decode(d);if(a)return{art:a};
+    return{say:bad<0?'The numbers check out, but there’s no picture there. Is the last line missing?':'Something’s off in line '+letter(bad)+'. Check that one again.'};
+  }
+  const a=decode(d);return a?{art:a}:{say:'That link doesn’t hold a whole picture. Part of it may have been cut off.'};
+}
+
+/* ---- save files: the game's store, wherever it sits in the file ---- */
+function saves(buf){
+  const b=new DataView(buf),out=[];
+  for(const le of[false,true])for(let o=0;o+1536<=b.byteLength;o++){
+    if(b.getUint16(o,le)!==0x5048)continue;
+    const w=i=>b.getUint16(o+2*i,le);let s=0x1357;for(let i=2;i<19;i++)s+=w(i);
+    if((s&65535)!==w(1))continue;
+    for(let n=0;n<8;n++){
+      const L=w(3+n),at=w(11+n),len=L&32767;if(!len||at+len>768)continue;
+      if(L>>15){
+        const h=w(at),f=[];for(let k=0;k<(h&15);k++)f.push(Array.from({length:N},(_,i)=>((w(at+1+69*k+(i>>2))>>4*(i&3))&15)+16*((w(at+56+69*k+(i>>4))>>(i&15))&1)));
+        if(f.length)out.push({slot:n+1,art:{frames:f,speed:(h>>4)&15||4,cycle:!!(h>>8),dig:null}});
+      }else{
+        const d=[];for(let k=0;k<w(at);k++)d.push((w(at+1+(k>>2))>>4*(k&3))&15);
+        const a=decode(d);if(a)out.push({slot:n+1,art:a});
+      }
+    }
+    return out;
+  }
+  return null;
+}
+
+/* ---- drawing: colours and timing as on the console, in 60ths of a second ---- */
+const PAL=['#000','#1438f7','#e35b0e','#cbf168','#009428','#07c200','#ffff01','#fff','#c8c8c8','#23cec3','#fd9918','#3a8a00','#f0463c','#d383ff','#48f601','#b81175'];
+const RGB=PAL.map(c=>{c=c.length<5?'#'+[...c.slice(1)].map(x=>x+x).join(''):c;return[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))});
+const RAIN=[2,10,6,5,9,1,15,12],RING=[2,10,6,3,5,4,11,9,1,13,15,12,7,8],STEP=[60,30,20,15,10];
+function look(art,t){                       // what each hole shows at time t: colour, + 16 if it's gone dark for a moment
+  const f=art.frames[Math.floor(t/STEP[art.speed-1])%art.frames.length];
+  return f.map((v,i)=>{let c=v&15;if(!c)return 0;const g=(i%W+(i/W|0))&7;
+    if(v>15&&((g+Math.floor(t/33))&1)===0)return 16+c;
+    if(c===14)return RAIN[(g+Math.floor(t/22))&7];
+    return art.cycle?RING[(RING.indexOf(c)+Math.floor(t/44))%14]:c});
+}
+const lamps={};
+function lamp(c,z){                         // one glowing peg, drawn once per colour and size
+  const key=c+'/'+z;if(lamps[key])return lamps[key];
+  const k=lamps[key]=document.createElement('canvas');k.width=k.height=z*3;const g=k.getContext('2d'),m=z*1.5,rgb=RGB[c].join();
+  let r=g.createRadialGradient(m,m,z*.25,m,m,z*1.35);r.addColorStop(0,`rgba(${rgb},${c===7||c===8?.26:.44})`);r.addColorStop(.4,`rgba(${rgb},${c===7||c===8?.07:.14})`);r.addColorStop(1,`rgba(${rgb},0)`);
+  g.fillStyle=r;g.fillRect(0,0,z*3,z*3);
+  g.fillStyle=`rgb(${rgb})`;g.beginPath();g.arc(m,m,z*.37,0,7);g.fill();
+  r=g.createRadialGradient(m-z*.1,m-z*.12,0,m-z*.1,m-z*.12,z*.3);r.addColorStop(0,'rgba(255,255,255,.85)');r.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=r;g.beginPath();g.arc(m,m,z*.37,0,7);g.fill();return k;
+}
+function draw(cv,cells,lit){
+  const g=cv.getContext('2d'),z=cv.width/W;g.globalCompositeOperation='source-over';g.fillStyle='#050508';g.fillRect(0,0,cv.width,cv.height);
+  const at=i=>[(i%W+.5)*z,((i/W|0)+.5)*z];
+  cells.forEach((v,i)=>{const[x,y]=at(i),on=v&15;g.beginPath();g.arc(x,y,z*(on?.33:.12),0,7);g.fillStyle=on?'#1b1a22':'#15141b';g.fill()
+    if(v>15){g.strokeStyle=PAL[on];g.globalAlpha=.55;g.lineWidth=z*.06;g.stroke();g.globalAlpha=1}});
+  g.globalCompositeOperation='lighter';
+  cells.forEach((v,i)=>{if(v&&v<16&&i<lit){const[x,y]=at(i);g.drawImage(lamp(v,z),x-z*1.5,y-z*1.5)}});
+}
+
+/* ---- a GIF writer: 16 shades of each of the 15 colours ---- */
+function makeGif(art){
+  const z=24,w=W*z,h=11*z,still=!art.cycle&&!art.frames.some(f=>f.some(v=>v>15||v===14)),step=STEP[art.speed-1],loop=step*art.frames.length;
+  const shots=[];
+  if(still)art.frames.forEach((_,i)=>shots.push([look(art,i*step),step]));
+  else{                                     // something flashes or changes colour: whole turns of the animation, 4 to 8 seconds
+    const every=art.frames.length>1?Math.min(step,11):11,want=art.cycle?616:art.frames.some(f=>f.some(v=>(v&15)===14))?176:66;
+    let end=art.frames.length>1?loop*Math.max(1,Math.round(Math.max(want,240)/loop)):want;
+    for(let t=0;t<end;t+=every){const c=look(art,t),p=shots[shots.length-1];if(p&&p[0].every((v,i)=>v===c[i]))p[1]+=every;else shots.push([c,every])}
+  }
+  const pal=new Uint8Array(768);
+  for(let c=0;c<16;c++)for(let l=0;l<16;l++)for(let k=0;k<3;k++){
+    const b=RGB[c][k],v=c?(l<11?5+(b-5)*Math.pow(l/11,1.5):b+(255-b)*(l-11)/5):5+l*3;pal[(c*16+l)*3+k]=Math.max(0,Math.min(255,v))}
+  const R=Math.floor(z*1.4),K=[];
+  for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const d=Math.hypot(x+.5,y+.5)/z,e=Math.hypot(x+.5+z*.1,y+.5+z*.12)/z;
+    const l=d<.37?11+Math.max(0,Math.round(4*(1-e/.26))):Math.round(6.4*Math.max(0,1-(d-.37)/.95)**1.7);if(l>0)K.push([x,y,l])}
+  const out=[],p8=(...a)=>{for(const x of a)out.push(x)},p16=x=>p8(x&255,x>>8),str=s=>p8(...[...s].map(c=>c.charCodeAt(0)));
+  str('GIF89a');p16(w);p16(h);p8(0xF7,0,0);for(const x of pal)out.push(x);
+  if(shots.length>1){p8(0x21,0xFF,11);str('NETSCAPE2.0');p8(3,1,0,0,0)}
+  let carry=0;
+  for(const[cells,ticks]of shots){
+    const px=new Uint8Array(w*h),lv=new Uint8Array(w*h);
+    cells.forEach((v,i)=>{const cx=(i%W)*z+z/2,cy=(i/W|0)*z+z/2,c=v&15;
+      if(!v||v>15){const r=v?7:3;for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(x*x+y*y<=r*r){const q=(cy+y)*w+cx+x;if(lv[q]<3){if(v&&x*x+y*y>25){px[q]=c*16+6;lv[q]=6}else{px[q]=6;lv[q]=2}}}}
+      else for(const[x,y,l]of K){const X=cx+x,Y=cy+y;if(X<0||Y<0||X>=w||Y>=h)continue;const q=Y*w+X;if(l>lv[q]){lv[q]=l;px[q]=c*16+l}}});
+    const cs=ticks*100/60+carry,d=Math.round(cs);carry=cs-d;
+    p8(0x21,0xF9,4,4);p16(d);p8(0,0,0x2C);p16(0);p16(0);p16(w);p16(h);p8(0,8);lzw(px,out);
+  }
+  p8(0x3B);return new Blob([new Uint8Array(out)],{type:'image/gif'});
+}
+function lzw(px,out){
+  let blk=[],acc=0,nb=0,size=9,nx=258,T=new Map();
+  const byte=b=>{blk.push(b);if(blk.length===255){out.push(255);for(const x of blk)out.push(x);blk=[]}};
+  const put=c=>{acc|=c<<nb;nb+=size;while(nb>=8){byte(acc&255);acc>>>=8;nb-=8}};
+  put(256);let cur=px[0];
+  for(let i=1;i<px.length;i++){const k=cur*256+px[i],f=T.get(k);if(f!==undefined){cur=f;continue}
+    put(cur);if(nx<4096){T.set(k,nx);if(nx===(1<<size)&&size<12)size++;nx++}else{put(256);T=new Map();nx=258;size=9}cur=px[i]}
+  put(cur);put(257);if(nb)byte(acc&255);if(blk.length){out.push(blk.length);for(const x of blk)out.push(x)}out.push(0);
+}
+
+/* ---- the page ---- */
+const $=id=>document.getElementById(id),board=$('board'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const TRIES=[["Rocket", "4641101262927837036210813990868123424407579849631879905056771591676025533443648934775151974"], ["Butterfly", "08951328322359791894944733542420897755255558580184027020477037958281782456378618071347670278896970893830788206244838820444660419338057756891137220514186861560883490756096786966531803901548600567158814127273536867792557003284387608396537674583187975197268541307955951814634680178871045820102692976478982298452495633281313391188210001661861141881352843198637426663337842931657510862948924982748559008056851776213"], ["Moon over the house", "464612315470380461139129830945461941507525798089135643107453366220489215349546421500133836693777430686238233048156314336445103759675259256429358281833071620687032092831765912449280609291633173315"], ["Snowman", "3801329868849973459625659710526992697661228367024807330434766912737722972570909308122069941714135660072"]];
+let art=null,t0=0,held=0,going=true,light=true,sweep=0,last='';
+const say=s=>{$('say').textContent=s};
+const now=()=>going?(performance.now()-t0)*.06:held;
+const moves=a=>a.frames.length>1||a.cycle||a.frames[0].some(v=>v>15||v===14);
+const linkOf=a=>(location.protocol.startsWith('http')&&!location.hostname.includes('claude')?location.origin+location.pathname:HOME)+'#'+a.dig.join('');
+function set(a,remember){
+  art=a;t0=performance.now();held=0;going=!calm;light=true;sweep=calm?1e9:performance.now();last='';
+  const n=a.frames.length,p=a.frames[0].filter(Boolean).length;
+  $('about').textContent=n>1?`An animation, ${n} frames long.`:`A picture made with ${p} peg${p===1?'':'s'}.`;
+  $('play').hidden=!moves(a);$('play').textContent=going?'Pause':'Play';$('light').textContent='Light off';$('light').setAttribute('aria-pressed',true);
+  $('share').disabled=$('copy').disabled=!a.dig;
+  $('code').textContent=a.dig?typed(a.dig).map((l,i)=>letter(i)+'  '+l.join('').replace(/(.{4})(?=.)/g,'$1 ')).join('\n'):'This one is too busy for a share code. A GIF still works.';
+  const ln=a.dig?Math.ceil(a.dig.length/15):0;$('nums').open=ln<9;$('nums').firstElementChild.textContent=ln?`The numbers, ${ln} line${ln===1?'':'s'}`:'The numbers';
+  if(remember&&a.dig)try{history.replaceState(null,'','#'+a.dig.join(''))}catch{}
+}
+function tick(){
+  if(art){
+    const c=look(art,now()),lit=!light?0:calm?N:Math.floor((performance.now()-sweep)/4.5),key=c.join()+Math.min(lit,N);
+    if(key!==last){draw(board,c,lit);last=key}
+  }
+  requestAnimationFrame(tick);
+}
+const flip=()=>{light=!light;sweep=performance.now();$('light').textContent=light?'Light off':'Light on';$('light').setAttribute('aria-pressed',light)};
+$('light').onclick=board.onclick=flip;
+$('play').onclick=()=>{if(going){held=now();going=false}else{t0=performance.now()-held/.06;going=true}$('play').textContent=going?'Pause':'Play'};
+async function copy(s,done){try{await navigator.clipboard.writeText(s);say(done)}catch{
+  const x=document.createElement('textarea');x.value=s;document.body.append(x);x.select();const ok=document.execCommand('copy');x.remove();say(ok?done:'Your browser wouldn’t copy that.')}}
+const touch=matchMedia('(pointer:coarse)').matches;
+$('share').onclick=async()=>{const url=linkOf(art);
+  if(touch&&navigator.share)try{await navigator.share({title:'A Pegshine picture',url});return}catch(e){if(e.name==='AbortError')return}
+  copy(url,'Link copied. Paste it anywhere.')};
+$('copy').onclick=()=>copy($('code').textContent,'Numbers copied.');
+$('gif').onclick=()=>{const b=$('gif');b.disabled=true;say('Making your GIF...');setTimeout(async()=>{
+  try{const blob=makeGif(art),f=new File([blob],art.frames.length>1?'pegshine-animation.gif':'pegshine-picture.gif',{type:'image/gif'});
+    b.disabled=false;
+    if(touch&&navigator.canShare&&navigator.canShare({files:[f]}))try{await navigator.share({files:[f]});say('');return}catch(e){if(e.name==='AbortError'){say('');return}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);say('Your GIF is ready.');
+  }catch(e){b.disabled=false;say('That GIF didn’t work out. Try again?')}},30)};
+const up=()=>{board.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'})};
+$('show').onclick=()=>{const r=read($('typed').value);if(r.art){set(r.art,true);say('');up()}else{say(r.say);up()}};
+function picks(box,list){box.replaceChildren(...list.map(([name,a])=>{const b=document.createElement('button'),c=document.createElement('canvas');b.className='pick';c.width=300;c.height=165;
+  draw(c,look(a,0).map(v=>v&15),N);b.append(c,name);b.onclick=()=>{set(a,true);say('');up()};return b}))}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const s=f.size<5e6?saves(await f.arrayBuffer()):null;
+  $('slots').replaceChildren();
+  if(!s)return say('There are no Pegshine saves in that file.'),up();
+  if(!s.length)return say('That save file is empty.'),up();
+  picks($('slots'),s.map(x=>['Slot '+x.slot+(x.art.frames.length>1?', '+x.art.frames.length+' frames':''),x.art]));set(s[0].art,true);
+  say('Found '+s.length+(s.length===1?' picture':' pictures')+' in your save.')};
+const tries=TRIES.map(([n,d])=>[n,decode([...d].map(Number))]);
+picks($('tries'),tries);
+function start(){const h=location.hash.slice(1);
+  if(h){const r=read('#'+h);if(r.art)return set(r.art),say('');set(tries[0][1]);return say(r.say+' Here’s one of ours instead.')}
+  set(tries[0][1]);say('')}
+addEventListener('hashchange',start);start();tick();
+if(typeof window!=='undefined')window.PEGS={decode,typed,read,saves,makeGif,look};
+}
+</script>
+</body>
+</html>
