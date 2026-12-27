@@ -5,6 +5,12 @@
 <title>Pegtacular pictures</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A glowing peg picture, made on an Intellivision. Open the link to watch it light up.">
+<meta property="og:image" content="https://pegs.gruntled.games/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <meta property="og:title" content="Someone made you a Pegtacular picture">
 <meta property="og:description" content="Glowing pegs in a black board, made on an Intellivision. Open it to watch it light up.">
 <meta name="claude:search" content="A page that plays glowing peg pictures and animations shared from Pegtacular, an Intellivision program. It reads the picture from the link, a typed code or a save file, and can save it as a GIF. A large black pegboard sits on a cream page.">
@@ -45,6 +51,7 @@ footer{padding-block:26px 40px;margin-top:26px}
 <p id="about"></p>
 <div class="row">
 <button class="main" id="share">Share the link</button>
+<button id="link" hidden>Copy the link</button>
 <button id="gif">Save as a GIF</button>
 <button id="light" aria-pressed="true">Light off</button>
 <button id="play" hidden>Pause</button>
@@ -71,7 +78,7 @@ footer{padding-block:26px 40px;margin-top:26px}
 <div id="tries"></div>
 </section>
 </main>
-<footer>The whole picture is inside the link, and this page reads it on your own device. Nothing is uploaded.</footer>
+<footer>The link is the whole picture, and this page draws it on your own device. We don’t keep a copy.</footer>
 <script>
 {
 /* ---- the share code: the same as tools/codec.py and the game ---- */
@@ -130,9 +137,9 @@ const check=(l,n)=>{let s=n%10;for(const d of l)s=+DAMM[s][d];return s};
 const letter=n=>String.fromCharCode(n<26?65+n:71+n);
 function typed(dig){const r=[];for(let i=0;i<dig.length;i+=15){const l=dig.slice(i,i+15);r.push([...l,check(l,r.length)])}return r}
 function read(text){                        // a link, the code from the TV, or bare digits -> {art} or {say}
-  const link=text.includes('#');
-  const d=[...(link?text.slice(text.indexOf('#')+1):text)].filter(c=>c>='0'&&c<='9').map(Number);
-  if(!d.length)return{say:'There are no numbers in that yet.'};
+  const at=text.match(/\?p=|#/),link=!!at;
+  const d=link&&at[0]!=='#'?unpack(text.slice(at.index+3).trim()):[...(link?text.slice(at.index+1):text)].filter(c=>c>='0'&&c<='9').map(Number);
+  if(!d.length)return{say:link?'That link doesn’t hold a whole picture. Part of it may have been cut off.':'There are no numbers in that yet.'};
   if(!link){
     const ls=[];for(let i=0;i<d.length;i+=16)ls.push(d.slice(i,i+16));
     const bad=ls.findIndex((l,n)=>l.length<2||check(l.slice(0,-1),n)!==l[l.length-1]);
@@ -237,21 +244,25 @@ function lzw(px,out){
 
 /* ---- the page ---- */
 const $=id=>document.getElementById(id),board=$('board'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const TRIES=[["Rocket", "4641101262927837036210813990868123424407579849631879905056771591676025533443648934775151974"], ["Butterfly", "08951328322359791894944733542420897755255558580184027020477037958281782456378618071347670278896970893830788206244838820444660419338057756891137220514186861560883490756096786966531803901548600567158814127273536867792557003284387608396537674583187975197268541307955951814634680178871045820102692976478982298452495633281313391188210001661861141881352843198637426663337842931657510862948924982748559008056851776213"], ["Moon over the house", "464612315470380461139129830945461941507525798089135643107453366220489215349546421500133836693777430686238233048156314336445103759675259256429358281833071620687032092831765912449280609291633173315"], ["Snowman", "3801329868849973459625659710526992697661228367024807330434766912737722972570909308122069941714135660072"]];
+const TRIES=[["Lift-off", "4641101262927837036210813990868123424407579849631879905056771591676025533443648934775151974"], ["Fireworks", "08268998263162127071413650673795696849399532266213145337317018101549891751657949790275575200332681454962882167168480415169049133164651831880157274804799187487845787407920607397419147385685154373669066607264486334168765214239339772039320752722012990188026988946057362901744981637506922165407031473106621"], ["Butterfly", "08951328322359791894944733542420897755255558580184027020477037958281782456378618071347670278896970893830788206244838820444660419338057756891137220514186861560883490756096786966531803901548600567158814127273536867792557003284387608396537674583187975197268541307955951814634680178871045820102692976478982298452495633281313391188210001661861141881352843198637426663337842931657510862948924982748559008056851776213"], ["Sailboat", "599084977425703594916664789641378216580150890348834765370063191050855205495952589011898436153239931989526970291229727692580613834689827971712832572424256521282123992826876191211314743771388408577596186597508368757979521577458181741150714051924941417550521039075344132398143632188430808055994265"], ["Wink", "193633344163596483791320337848041971647891222327125016337938688729481977393812382095388059483552078160976553"], ["Moon over the house", "464612315470380461139129830945461941507525798089135643107453366220489215349546421500133836693777430686238233048156314336445103759675259256429358281833071620687032092831765912449280609291633173315"]];
 let art=null,t0=0,held=0,going=true,light=true,sweep=0,last='';
 const say=s=>{$('say').textContent=s};
 const now=()=>going?(performance.now()-t0)*.06:held;
 const moves=a=>a.frames.length>1||a.cycle||a.frames[0].some(v=>v>15||v===14);
-const linkOf=a=>HOME+'#'+a.dig.join('');    // always the permanent address, wherever this copy is hosted
+const B62='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+// a link carries the digits in base 62: half as long, and it looks like any other link to mail and message apps
+const pack=d=>{let n=BigInt('1'+d.join('')),o='';while(n){o=B62[Number(n%62n)]+o;n/=62n}return o};
+const unpack=t=>{let n=0n;for(const c of t){const i=B62.indexOf(c);if(i<0)break;n=n*62n+BigInt(i)}const x=n.toString();return x[0]==='1'?[...x.slice(1)].map(Number):[]};
+const linkOf=a=>HOME+'?p='+pack(a.dig);    // always the permanent address, wherever this copy is hosted
 function set(a,remember){
   art=a;t0=performance.now();held=0;going=!calm;light=true;sweep=calm?1e9:performance.now();last='';
   const n=a.frames.length,p=a.frames[0].filter(Boolean).length;
   $('about').textContent=n>1?`An animation, ${n} frames long.`:`A picture made with ${p} peg${p===1?'':'s'}.`;
   $('play').hidden=!moves(a);$('play').textContent=going?'Pause':'Play';$('light').textContent='Light off';$('light').setAttribute('aria-pressed',true);
-  $('share').disabled=$('copy').disabled=!a.dig;
+  $('share').disabled=$('link').disabled=$('copy').disabled=!a.dig;
   $('code').textContent=a.dig?typed(a.dig).map((l,i)=>letter(i)+'  '+l.join('').replace(/(.{4})(?=.)/g,'$1 ')).join('\n'):'This one is too busy for a share code. A GIF still works.';
   const ln=a.dig?Math.ceil(a.dig.length/15):0;$('nums').open=ln<9;$('nums').firstElementChild.textContent=ln?`The numbers, ${ln} line${ln===1?'':'s'}`:'The numbers';
-  if(remember&&a.dig)try{history.replaceState(null,'','#'+a.dig.join(''))}catch{}
+  if(remember&&a.dig)try{history.replaceState(null,'','?p='+pack(a.dig))}catch{}
 }
 function tick(){
   if(art){
@@ -267,8 +278,14 @@ async function copy(s,done){try{await navigator.clipboard.writeText(s);say(done)
   const x=document.createElement('textarea');x.value=s;document.body.append(x);x.select();const ok=document.execCommand('copy');x.remove();say(ok?done:'Your browser wouldn’t copy that.')}}
 const touch=matchMedia('(pointer:coarse)').matches;
 $('share').onclick=async()=>{const url=linkOf(art);
-  if(touch&&navigator.share)try{await navigator.share({title:'A Pegtacular picture',url});return}catch(e){if(e.name==='AbortError')return}
-  copy(url,'Link copied. Paste it anywhere.')};
+  if(navigator.share)try{await navigator.share({title:'A Pegtacular picture',url});return}catch(e){if(e.name==='AbortError')return}
+  copyLink()};
+// copy it as an address as well as text, the way the address bar does: Messages on a Mac cuts long links pasted as text
+const copyLink=()=>{const url=linkOf(art);let ok=false;
+  const f=e=>{e.preventDefault();e.clipboardData.setData('text/uri-list',url);e.clipboardData.setData('text/plain',url);ok=true};
+  document.addEventListener('copy',f);try{ok=document.execCommand('copy')&&ok}catch{ok=false}document.removeEventListener('copy',f);
+  if(ok)say('Link copied. Paste it anywhere.');else copy(url,'Link copied. Paste it anywhere.')};
+$('link').onclick=copyLink;$('link').hidden=!navigator.share;   // without a share menu, Share itself copies the link
 $('copy').onclick=()=>copy($('code').textContent,'Numbers copied.');
 $('gif').onclick=()=>{const b=$('gif');b.disabled=true;say('Making your GIF...');setTimeout(async()=>{
   try{const blob=makeGif(art),f=new File([blob],art.frames.length>1?'pegtacular-animation.gif':'pegtacular-picture.gif',{type:'image/gif'});
@@ -289,8 +306,8 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   say('Found '+s.length+(s.length===1?' picture':' pictures')+' in your save.')};
 const tries=TRIES.map(([n,d])=>[n,decode([...d].map(Number))]);
 picks($('tries'),tries);
-function start(){const h=location.hash.slice(1);
-  if(h){const r=read('#'+h);if(r.art)return set(r.art),say('');set(tries[0][1]);return say(r.say+' Here’s one of ours instead.')}
+function start(){const q=new URLSearchParams(location.search).get('p'),h=location.hash.length>1?location.hash:q?'?p='+q:'';   // QR codes and older links use #, links made here use ?p= (Messages on a Mac cuts a link at the #)
+  if(h){const r=read(h);if(r.art)return set(r.art),say('');set(tries[0][1]);return say(r.say+' Here’s one of ours instead.')}
   set(tries[0][1]);say('')}
 addEventListener('hashchange',start);start();tick();
 if(typeof window!=='undefined')window.PEGS={decode,typed,read,saves,makeGif,look};
